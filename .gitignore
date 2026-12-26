@@ -1,0 +1,30 @@
+# Secrets & environment (NEVER commit real passwords, keys or tokens!)
+.env
+*.env.local
+secrets/
+*.key
+*.pem
+*.crt
+*.p12
+
+# Local runtime data & volumes
+data/
+pgdata/
+backups/
+*.sql
+*.dump
+
+# Python & IDE
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.vscode/
+.idea/
+*.log
+.DS_Store
+bot/subscribers.json
+
+# Third-party compiled sources
+gns3-lab/ubridge/
+

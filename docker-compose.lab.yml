@@ -1,0 +1,105 @@
+# ==============================================================================
+# SMART CAMPUS UPL — LABO MIROIR AUTONOME (Cibles des Groupes G01..G14)
+# Utilise les VRAIES IP officielles du référentiel UPL pour tester 100% du NOC
+# ==============================================================================
+
+services:
+  lab-core-a:
+    image: upl-frr-router:latest
+    container_name: lab-g01-core-a
+    hostname: core-a.campus.test
+    restart: unless-stopped
+    command: >
+      sh -c "while true; do nc -lk -p 2601 -e /bin/true; done"
+    networks:
+      upl_vlan70_sim:
+        ipv4_address: 10.10.56.2
+
+  lab-dhcp-01:
+    image: alpine:3.20
+    container_name: lab-g03-dhcp-01
+    hostname: dhcp-01.campus.test
+    restart: unless-stopped
+    command: >
+      sh -c "while true; do printf 'HTTP/1.1 200 OK\r\nContent-Length: 31\r\n\r\n{\"result\":0,\"ha\":\"hot-standby\"}\n' | nc -lk -p 8000; done"
+    networks:
+      upl_vlan70_sim:
+        ipv4_address: 10.10.56.11
+
+  lab-dns-01:
+    image: alpine:3.20
+    container_name: lab-g04-dns-01
+    hostname: dns-01.campus.test
+    restart: unless-stopped
+    command: >
+      sh -c "while true; do nc -lk -p 53 -e /bin/true; done"
+    networks:
+      upl_vlan70_sim:
+        ipv4_address: 10.10.56.21
+
+  lab-dc-01:
+    image: alpine:3.20
+    container_name: lab-g05-dc-01
+    hostname: dc-01.ad.campus.test
+    restart: unless-stopped
+    command: >
+      sh -c "while true; do nc -lk -p 389 -e /bin/true; done"
+    networks:
+      upl_vlan70_sim:
+        ipv4_address: 10.10.56.31
+
+  lab-lms-01:
+    image: alpine:3.20
+    container_name: lab-g09-lms-01
+    hostname: moodle.campus.test
+    restart: unless-stopped
+    command: >
+      sh -c "while true; do printf 'HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 42\r\n\r\n<h1>Smart Campus UPL - Moodle LMS OK</h1>\n' | nc -lk -p 80; done"
+    networks:
+      upl_vlan70_sim:
+        ipv4_address: 10.10.56.51
+
+  lab-mail-01:
+    image: alpine:3.20
+    container_name: lab-g10-mail-01
+    hostname: mail.campus.test
+    restart: unless-stopped
+    command: >
+      sh -c "while true; do printf '220 mail.campus.test ESMTP Postfix UPL\r\n' | nc -lk -p 25; done"
+    networks:
+      upl_vlan70_sim:
+        ipv4_address: 10.10.56.61
+
+  lab-mqtt-01:
+    image: alpine:3.20
+    container_name: lab-g14-mqtt-01
+    hostname: mqtt-01.campus.test
+    restart: unless-stopped
+    command: >
+      sh -c "while true; do nc -lk -p 1883 -e /bin/true; done"
+    networks:
+      upl_vlan70_sim:
+        ipv4_address: 10.10.56.101
+
+  lab-siem-01:
+    image: alpine:3.20
+    container_name: lab-g13-siem-01
+    hostname: soc.campus.test
+    restart: unless-stopped
+    command: >
+      sh -c "while true; do nc -lk -p 1514 -e /bin/true; done"
+    networks:
+      upl_vlan150_noc:
+        ipv4_address: 10.10.68.21
+
+networks:
+  upl_vlan70_sim:
+    name: upl_vlan70_sim
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.10.56.0/24
+          gateway: 10.10.56.1
+  upl_vlan150_noc:
+    external: true
+    name: upl_vlan150_noc

@@ -1,0 +1,5 @@
+FROM alpine:3.20
+RUN apk add --no-cache iproute2
+COPY start-switch.sh /usr/local/bin/start-switch.sh
+RUN chmod +x /usr/local/bin/start-switch.sh
+CMD ["/usr/local/bin/start-switch.sh"]

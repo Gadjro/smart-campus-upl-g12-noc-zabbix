@@ -1,0 +1,112 @@
+# ==============================================================================
+# SMART CAMPUS UPL — GROUPE 12 : SUPERVISION NOC (Zabbix 7.0 LTS)
+# Partie 1 : Stack NOC officielle sur le VLAN 150 (10.10.68.0/24)
+#   - NMS-01 (Zabbix Server) : 10.10.68.11
+#   - Base PostgreSQL        : 10.10.68.10
+#   - Interface Web NOC      : 10.10.68.13 (exposée sur http://localhost:8088)
+#   - Auto-supervision Agent : 10.10.68.14
+# ==============================================================================
+
+services:
+  zabbix-db:
+    image: postgres:16-alpine
+    container_name: g12-zabbix-db
+    hostname: zabbix-db.campus.test
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-zabbix}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-zabbix}
+      TZ: ${TZ:-Africa/Abidjan}
+    volumes:
+      - zabbix_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-zabbix} -d ${POSTGRES_DB:-zabbix}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      vlan150_noc:
+        ipv4_address: 10.10.68.10
+
+  zabbix-server:
+    image: zabbix/zabbix-server-pgsql:${ZBX_VERSION:-alpine-7.0-latest}
+    container_name: g12-nms-01
+    hostname: nms-01.campus.test
+    restart: unless-stopped
+    depends_on:
+      zabbix-db:
+        condition: service_healthy
+    environment:
+      DB_SERVER_HOST: 10.10.68.10
+      POSTGRES_USER: ${POSTGRES_USER:-zabbix}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-zabbix}
+      ZBX_STARTPOLLERS: 5
+      ZBX_STARTPINGERS: 2
+      ZBX_STARTTRAPPERS: 5
+      ZBX_STARTHTTPPOLLERS: 2
+      ZBX_CACHESIZE: 64M
+      ZBX_HISTORYCACHESIZE: 32M
+      TZ: ${TZ:-Africa/Abidjan}
+    ports:
+      - "${ZBX_SERVER_PORT:-10051}:10051"
+    volumes:
+      - zabbix_alertscripts:/usr/lib/zabbix/alertscripts:ro
+      - zabbix_externalscripts:/usr/lib/zabbix/externalscripts:ro
+    networks:
+      vlan150_noc:
+        ipv4_address: ${NMS_IP:-10.10.68.11}
+
+  zabbix-web:
+    image: zabbix/zabbix-web-nginx-pgsql:${ZBX_VERSION:-alpine-7.0-latest}
+    container_name: g12-zabbix-web
+    hostname: noc.campus.test
+    restart: unless-stopped
+    depends_on:
+      - zabbix-db
+      - zabbix-server
+    environment:
+      ZBX_SERVER_HOST: ${NMS_IP:-10.10.68.11}
+      DB_SERVER_HOST: 10.10.68.10
+      POSTGRES_USER: ${POSTGRES_USER:-zabbix}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-zabbix}
+      ZBX_SERVER_NAME: ${ZBX_SERVER_NAME:-Smart Campus UPL - NOC (G12)}
+      PHP_TZ: ${TZ:-Africa/Abidjan}
+    ports:
+      - "${ZBX_WEB_PORT:-8088}:8080"
+    networks:
+      vlan150_noc:
+        ipv4_address: 10.10.68.13
+
+  zabbix-agent2:
+    image: zabbix/zabbix-agent2:${ZBX_VERSION:-alpine-7.0-latest}
+    container_name: g12-nms-agent
+    hostname: nms-01.campus.test
+    restart: unless-stopped
+    depends_on:
+      - zabbix-server
+    environment:
+      ZBX_HOSTNAME: "NMS-01-G12"
+      ZBX_SERVER_HOST: ${NMS_IP:-10.10.68.11}
+      ZBX_PASSIVE_ALLOW: "true"
+      TZ: ${TZ:-Africa/Abidjan}
+    networks:
+      vlan150_noc:
+        ipv4_address: 10.10.68.14
+
+volumes:
+  zabbix_pgdata:
+  zabbix_alertscripts:
+  zabbix_externalscripts:
+
+networks:
+  vlan150_noc:
+    name: upl_vlan150_noc
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+        - subnet: ${VLAN150_SUBNET:-10.10.68.0/24}
+          gateway: ${VLAN150_GATEWAY:-10.10.68.1}

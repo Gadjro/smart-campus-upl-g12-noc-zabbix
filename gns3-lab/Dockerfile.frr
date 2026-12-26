@@ -1,0 +1,22 @@
+FROM alpine:3.20
+
+RUN apk add --no-cache \
+    frr \
+    keepalived \
+    dhcp-helper \
+    iproute2 \
+    iputils \
+    tcpdump \
+    bash \
+    nano \
+    curl
+
+# Enable FRR daemons (zebra + ospfd)
+RUN sed -i 's/^ospfd=no/ospfd=yes/' /etc/frr/daemons \
+    && mkdir -p /var/run/frr /etc/keepalived \
+    && chown -R frr:frr /etc/frr /var/run/frr
+
+COPY start-router.sh /usr/local/bin/start-router.sh
+RUN chmod +x /usr/local/bin/start-router.sh
+
+CMD ["/usr/local/bin/start-router.sh"]
